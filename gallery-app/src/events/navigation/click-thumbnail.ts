@@ -3,6 +3,8 @@ import ServiceLocator from "@fg-services/locator";
 import Navigation from "@fg-services/navigation";
 import { Application } from "@fg-application";
 import LoadImageAction from "@fg-apps/viewer/actions/load-image";
+import LinkGenerator from "@fg-services/link-generator";
+import PushImageToHistory from "@fg-services/history";
 
 export default class ClickThumbnailEvent implements CustomEvent {
 
@@ -11,6 +13,7 @@ export default class ClickThumbnailEvent implements CustomEvent {
     useCapture: boolean;
     application: Application;
     navigation: Navigation;
+    generator: LinkGenerator;
 
     constructor() {
 
@@ -19,6 +22,7 @@ export default class ClickThumbnailEvent implements CustomEvent {
         this.target      = document;
         this.application = ServiceLocator.get('app') as Application;
         this.navigation  = ServiceLocator.get('navigation') as Navigation;
+        this.generator   = ServiceLocator.get('link-generator') as LinkGenerator;
     }
 
     listener(event: Event) {
@@ -31,6 +35,7 @@ export default class ClickThumbnailEvent implements CustomEvent {
 
             let id      = +target.getAttribute('data-load-image');
             let changed = this.navigation.setImage(id);
+            let image   = this.navigation.current();
 
             if (false === changed) {
                 return;
@@ -40,9 +45,11 @@ export default class ClickThumbnailEvent implements CustomEvent {
 
             this.application.action(
                 new LoadImageAction(
-                    this.navigation.current()
+                    image
                 )
             );
+
+            PushImageToHistory(image);
         }
     }
 }
