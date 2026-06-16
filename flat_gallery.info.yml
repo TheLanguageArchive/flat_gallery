@@ -1,0 +1,9 @@
+name: FLAT Gallery
+type: module
+description: 'Displays Islandora compound images from Drupal media using Cantaloupe/IIIF.'
+core_version_requirement: ^10 || ^11
+package: FLAT
+configure: flat_gallery.settings
+dependencies:
+  - drupal:media
+  - drupal:node

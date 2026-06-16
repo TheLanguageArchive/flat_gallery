@@ -1,0 +1,16 @@
+services:
+  logger.channel.flat_gallery:
+    parent: logger.channel_base
+    arguments: ['flat_gallery']
+
+  flat_gallery.cmdi_metadata:
+    class: Drupal\flat_gallery\Metadata\CmdiMetadataProvider
+    arguments: ['@http_client', '@config.factory', '@entity_type.manager', '@logger.channel.flat_gallery', '@?jwt.authentication.jwt']
+
+  flat_gallery.gallery_manager:
+    class: Drupal\flat_gallery\GalleryManager
+    arguments: ['@entity_type.manager', '@config.factory', '@file_url_generator', '@flat_gallery.cmdi_metadata', '@logger.channel.flat_gallery']
+
+  flat_gallery.viewer_integration:
+    class: Drupal\flat_gallery\ViewerIntegration
+    arguments: ['@config.factory', '@module_handler', '@language_manager', '@library.discovery']

@@ -1,0 +1,31 @@
+flat_gallery.view:
+  path: '/node/{node}/gallery'
+  defaults:
+    _controller: '\Drupal\flat_gallery\Controller\GalleryController::view'
+    _title_callback: '\Drupal\flat_gallery\Controller\GalleryController::title'
+  requirements:
+    _entity_access: 'node.view'
+    _custom_access: '\Drupal\flat_gallery\Controller\GalleryController::access'
+  options:
+    parameters:
+      node:
+        type: entity:node
+
+flat_gallery.manifest:
+  path: '/node/{node}/gallery/manifest'
+  defaults:
+    _controller: '\Drupal\flat_gallery\Controller\GalleryController::manifest'
+  requirements:
+    _entity_access: 'node.view'
+  options:
+    parameters:
+      node:
+        type: entity:node
+
+flat_gallery.settings:
+  path: '/admin/config/flat/gallery'
+  defaults:
+    _form: '\Drupal\flat_gallery\Form\SettingsForm'
+    _title: 'FLAT Gallery settings'
+  requirements:
+    _permission: 'administer site configuration'

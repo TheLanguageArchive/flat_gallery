@@ -1,0 +1,52 @@
+flat_gallery.settings:
+  type: config_object
+  label: 'FLAT Gallery settings'
+  mapping:
+    viewer:
+      type: string
+    openseadragon_js_url:
+      type: string
+    openseadragon_prefix_url:
+      type: string
+    mirador_js_url:
+      type: string
+    child_relation_field:
+      type: string
+    media_of_field:
+      type: string
+    media_use_field:
+      type: string
+    allowed_media_uses:
+      type: text
+    thumbnail_media_use:
+      type: string
+    node_pid_field:
+      type: string
+    iiif_identifier_source:
+      type: string
+    iiif_identifier_media_field:
+      type: string
+    iiif_api_version:
+      type: string
+    iiif_info_url_template:
+      type: string
+    iiif_image_url_template:
+      type: string
+    iiif_full_url_template:
+      type: string
+    max_items:
+      type: integer
+    metadata_source:
+      type: string
+    fedora_rest_url:
+      type: string
+    fedora_cmdi_suffix:
+      type: string
+    search_api_index:
+      type: string
+    search_api_node_id_field:
+      type: string
+    search_api_reference_field:
+      type: string
+    search_api_caption_field:
+      type: string

@@ -1,0 +1,20 @@
+gallery:
+  version: 2.0.15
+  css:
+    theme:
+      css/flat-gallery.css: {}
+  js:
+    js/flat-gallery.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once
+
+# Modern toolbar icons for OpenSeadragon. Attached to the openseadragon library
+# by hook_library_info_alter() so it applies to the gallery and the standalone
+# viewer alike.
+openseadragon_icons:
+  version: 2.0.15
+  css:
+    theme:
+      css/openseadragon-icons.css: {}

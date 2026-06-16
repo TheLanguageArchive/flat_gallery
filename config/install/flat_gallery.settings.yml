@@ -1,0 +1,24 @@
+viewer: openseadragon
+openseadragon_js_url: ''
+openseadragon_prefix_url: ''
+mirador_js_url: ''
+child_relation_field: field_member_of
+media_of_field: field_media_of
+media_use_field: field_media_use
+allowed_media_uses: "Service File\nOriginal File"
+thumbnail_media_use: 'Thumbnail Image'
+node_pid_field: field_pid
+iiif_identifier_source: file_url
+iiif_identifier_media_field: ''
+iiif_api_version: '2'
+iiif_info_url_template: 'https://images.example.org/iiif/2/{identifier}/info.json'
+iiif_image_url_template: 'https://images.example.org/iiif/2/{identifier}/full/!400,400/0/default.jpg'
+iiif_full_url_template: 'https://images.example.org/iiif/2/{identifier}/full/full/0/default.jpg'
+max_items: 250
+metadata_source: fedora
+fedora_rest_url: 'http://fcrepo:8080/fcrepo/rest/'
+fedora_cmdi_suffix: '/CMD'
+search_api_index: ''
+search_api_node_id_field: nid
+search_api_reference_field: field_pid
+search_api_caption_field: cmd_description

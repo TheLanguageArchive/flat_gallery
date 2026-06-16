@@ -1,0 +1,28 @@
+<div class="flat-gallery"{% if items %} data-flat-gallery data-viewer="{{ viewer }}" data-manifest-url="{{ manifest_url }}"{% endif %}>
+  {% if items %}
+    <div class="flat-gallery__viewer" data-flat-gallery-viewer aria-label="{{ 'Image viewer'|t }}"></div>
+    <div class="flat-gallery__caption" data-flat-gallery-caption></div>
+    <div class="flat-gallery__divider"
+         role="separator"
+         aria-label="{{ 'Resize thumbnail area'|t }}"
+         aria-orientation="horizontal"
+         aria-valuemin="120"
+         aria-valuenow="240"
+         data-flat-gallery-divider></div>
+    <div class="flat-gallery__thumbnails" data-flat-gallery-thumbnails>
+      <div class="flat-gallery__grid" aria-label="{{ 'Gallery images'|t }}">
+        {% for item in items %}
+          <button class="flat-gallery__item{{ loop.first ? ' is-active' : '' }}"
+                  type="button"
+                  data-flat-gallery-item
+                  data-index="{{ loop.index0 }}">
+            <img src="{{ item.thumbnail_url }}" alt="" loading="lazy">
+            <span>{{ item.label }}</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <p>{{ 'No accessible image media were found for this object.'|t }}</p>
+  {% endif %}
+</div>

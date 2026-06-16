@@ -1,0 +1,6 @@
+flat_gallery.view:
+  title: 'Gallery'
+  route_name: flat_gallery.view
+  base_route: entity.node.canonical
+  weight: 20
+
