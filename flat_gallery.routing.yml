@@ -4,8 +4,12 @@ flat_gallery.view:
     _controller: '\Drupal\flat_gallery\Controller\GalleryController::view'
     _title_callback: '\Drupal\flat_gallery\Controller\GalleryController::title'
   requirements:
+    # Access is intentionally limited to node.view only. The stricter
+    # "has the user got any accessible images?" check no longer gates the route
+    # so that a full-page visit can render a friendly in-browser message instead
+    # of a hard 403 (see GalleryController::view). Tab visibility is still gated
+    # on accessible images via hook_menu_local_tasks_alter().
     _entity_access: 'node.view'
-    _custom_access: '\Drupal\flat_gallery\Controller\GalleryController::access'
   options:
     parameters:
       node:

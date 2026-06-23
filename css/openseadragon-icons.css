@@ -28,9 +28,10 @@
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: 56% !important;
-  border-radius: 0.375rem;
+  border-radius: 50%;
   box-sizing: border-box;
   height: 32px !important;
+  margin: 0.3rem 0 0 0.3rem !important;
   opacity: 0.9;
   transition: background-color 0.15s ease, opacity 0.15s ease;
   width: 32px !important;
@@ -92,14 +93,20 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'/%3E%3C/svg%3E") !important;
 }
 
-/* Navigator / minimap: subtle modern frame with a clear viewport indicator. */
+/* Navigator / minimap: no outer border — OpenSeadragon positions the white
+ * display-region a couple of pixels inside the image, so an outer frame just
+ * left a visible gap around it. The drop shadow separates the minimap from the
+ * image behind it, and the white display-region is the only frame. */
 .openseadragon-container .navigator {
-  border: 1px solid rgba(255, 255, 255, 0.35) !important;
-  border-radius: 0.375rem;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-  overflow: hidden;
+  border: 0 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 .openseadragon-container .navigator .displayregion {
   border: 2px solid rgba(255, 255, 255, 0.85) !important;
+  /* OpenSeadragon sizes the display-region by subtracting the border widths,
+   * assuming content-box. A global border-box reset would otherwise make the
+   * region render exactly the border-width too small (short on the right and
+   * bottom), so the indicator wouldn't match the visible viewport. */
+  box-sizing: content-box !important;
 }

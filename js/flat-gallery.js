@@ -131,7 +131,7 @@
       var fixedHeight = divider.getBoundingClientRect().height +
         (caption ? caption.getBoundingClientRect().height : 0) +
         gap * 3;
-      setHeight(root.getBoundingClientRect().height - window.innerHeight * 0.5 - fixedHeight);
+      setHeight(root.getBoundingClientRect().height - window.innerHeight * 0.6 - fixedHeight);
     });
   }
 
@@ -143,6 +143,7 @@
     caption.appendChild(title);
     item.descriptions.forEach(function (value) {
       var line = document.createElement('div');
+      line.className = 'flat-gallery__description';
       line.textContent = value;
       caption.appendChild(line);
     });

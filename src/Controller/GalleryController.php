@@ -2,17 +2,16 @@
 
 namespace Drupal\flat_gallery\Controller;
 
-use Drupal\Core\Access\AccessResult;
-use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Url;
 use Drupal\flat_gallery\GalleryManager;
 use Drupal\flat_gallery\ViewerIntegration;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Displays galleries and their IIIF Presentation 3 manifests.
@@ -40,23 +39,44 @@ final class GalleryController extends ControllerBase {
   }
 
   public function title(NodeInterface $node): string {
-    return (string) $this->t('@title gallery', ['@title' => $node->label()]);
+    return (string) $node->label();
   }
 
   /**
-   * Grants access only when the user can view at least one gallery image.
+   * Serves the gallery for a node.
    *
-   * This drives both the gallery page and the visibility of its local task,
-   * so the "Gallery" tab is hidden when nothing is accessible to the user.
+   * The same route backs three situations:
+   * - The AJAX dialog fetch from the FLAT Browser's "Gallery" button (the modal
+   *   content) — render the viewer directly.
+   * - A normal full-page visit while the FLAT Browser is installed — render the
+   *   browser so the page keeps its navigation chrome, and signal the browser
+   *   JS to pop the gallery open (or show a friendly notice when the user has no
+   *   accessible images, instead of a hard 403).
+   * - A full-page visit without the FLAT Browser — render the standalone viewer.
    */
-  public function access(NodeInterface $node, AccountInterface $account): AccessResultInterface {
-    return AccessResult::allowedIf($this->galleryManager->hasAccessibleItems($node))
-      ->addCacheableDependency($node)
-      ->addCacheContexts(['user.permissions'])
-      ->setCacheMaxAge(0);
+  public function view(NodeInterface $node): array|Response {
+    $is_dialog = in_array(
+      \Drupal::request()->query->get('_wrapper_format'),
+      ['drupal_modal', 'drupal_dialog', 'drupal_dialog.off_canvas'],
+      TRUE
+    );
+    $has_items = $this->galleryManager->hasAccessibleItems($node);
+
+    if ($is_dialog) {
+      return $has_items ? $this->buildGalleryRender($node) : $this->buildNoItemsMessage($node);
+    }
+
+    if (\Drupal::moduleHandler()->moduleExists('flat_browser')) {
+      return $this->buildBrowserPage($node, $has_items);
+    }
+
+    return $has_items ? $this->buildGalleryRender($node) : $this->buildNoItemsMessage($node);
   }
 
-  public function view(NodeInterface $node): array {
+  /**
+   * Renders the IIIF viewer for a node (the standalone page / modal content).
+   */
+  private function buildGalleryRender(NodeInterface $node): array {
     $config = $this->flatGalleryConfigFactory->get('flat_gallery.settings');
     $items = $this->galleryManager->getItems($node);
     $viewer = $config->get('viewer') ?: 'openseadragon';
@@ -84,6 +104,68 @@ final class GalleryController extends ControllerBase {
           'flatGallery' => $viewer_settings,
         ],
       ],
+      '#cache' => [
+        'contexts' => ['user.permissions'],
+        'tags' => $node->getCacheTags(),
+        'max-age' => 0,
+      ],
+    ];
+  }
+
+  /**
+   * Renders the FLAT Browser for a node, hosting the gallery.
+   *
+   * Proxies to the browser controller (mirroring FlatBrowserBlock::build()) and
+   * either flags the gallery to auto-open or swaps the results panel for a
+   * friendly notice when the user has no accessible images.
+   */
+  private function buildBrowserPage(NodeInterface $node, bool $has_items): array|Response {
+    /** @var \Drupal\flat_browser\Controller\BrowserController $controller */
+    $controller = \Drupal::classResolver()
+      ->getInstanceFromDefinition('\Drupal\flat_browser\Controller\BrowserController');
+    $build = $controller->page($node);
+
+    // page() can short-circuit to a Response (e.g. a redirect); pass it through.
+    if ($build instanceof Response) {
+      return $build;
+    }
+
+    if ($has_items) {
+      // Tell the browser JS to pop the gallery open on load.
+      $build['#attached']['drupalSettings']['flatBrowser']['openGallery'] = (int) $node->id();
+    }
+    else {
+      // No images this user may see: replace the results panel with a notice and
+      // hide the gallery entry point, keeping the tree/breadcrumb usable. Mirrors
+      // FlatBrowserBlock::buildAccessDeniedLayout().
+      $notice = '<div class="flat-browser-access-denied" role="alert" style="padding:24px;">'
+        . '<h2>' . $this->t('No images available') . '</h2>'
+        . '<p>' . $this->t('None of the images in this gallery are available to you. Use the tree on the left to browse to another item.') . '</p>'
+        . '</div>';
+      $build['#results_html'] = ['#markup' => Markup::create($notice)];
+      $build['#show_tabs'] = FALSE;
+      if (isset($build['#action_buttons']) && is_array($build['#action_buttons'])) {
+        $build['#action_buttons']['gallery_url'] = NULL;
+      }
+    }
+
+    // Per-user decision (openGallery flag / notice) — never cache across users.
+    $build['#cache']['contexts'][] = 'user.permissions';
+    $build['#cache']['max-age'] = 0;
+
+    return $build;
+  }
+
+  /**
+   * A small "no accessible images" notice for the standalone / modal contexts.
+   */
+  private function buildNoItemsMessage(NodeInterface $node): array {
+    $html = '<div class="flat-gallery-empty" role="alert" style="padding:24px;">'
+      . '<h2>' . $this->t('No images available') . '</h2>'
+      . '<p>' . $this->t('None of the images in this gallery are available to you.') . '</p>'
+      . '</div>';
+    return [
+      '#markup' => Markup::create($html),
       '#cache' => [
         'contexts' => ['user.permissions'],
         'tags' => $node->getCacheTags(),
