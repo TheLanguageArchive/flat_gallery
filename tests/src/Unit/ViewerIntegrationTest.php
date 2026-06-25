@@ -112,6 +112,9 @@ final class ViewerIntegrationTest extends UnitTestCase {
 
   /**
    * Creates a config factory backed by simple arrays.
+   *
+   * @param array<string, array<string, mixed>> $configs
+   *   Config values keyed by config object name.
    */
   private function configFactory(array $configs): ConfigFactoryInterface {
     $factory = $this->createMock(ConfigFactoryInterface::class);
@@ -128,6 +131,9 @@ final class ViewerIntegrationTest extends UnitTestCase {
 
   /**
    * Creates a module handler with the requested enabled modules.
+   *
+   * @param string[] $enabled
+   *   Enabled module names.
    */
   private function moduleHandler(array $enabled): ModuleHandlerInterface {
     $handler = $this->createMock(ModuleHandlerInterface::class);
@@ -139,6 +145,9 @@ final class ViewerIntegrationTest extends UnitTestCase {
 
   /**
    * Creates library discovery data with one JavaScript asset per library.
+   *
+   * @param array<string, string> $libraries
+   *   JavaScript URLs keyed by extension/library.
    */
   private function libraryDiscovery(array $libraries): LibraryDiscoveryInterface {
     $discovery = $this->createMock(LibraryDiscoveryInterface::class);

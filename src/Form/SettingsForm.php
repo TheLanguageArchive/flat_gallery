@@ -14,10 +14,25 @@ final class SettingsForm extends ConfigFormBase {
     return 'flat_gallery_settings';
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * @return string[]
+   *   Editable configuration object names.
+   */
   protected function getEditableConfigNames(): array {
     return ['flat_gallery.settings'];
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * @param array<string, mixed> $form
+   *   The form array.
+   *
+   * @return array<string, mixed>
+   *   The form array.
+   */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $config = $this->config('flat_gallery.settings');
 
@@ -191,6 +206,12 @@ final class SettingsForm extends ConfigFormBase {
     return parent::buildForm($form, $form_state);
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * @param array<string, mixed> $form
+   *   The submitted form array.
+   */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $keys = [
       'viewer', 'openseadragon_js_url', 'openseadragon_prefix_url', 'mirador_js_url',

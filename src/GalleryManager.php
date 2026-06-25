@@ -3,15 +3,33 @@
 namespace Drupal\flat_gallery;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\flat_gallery\Metadata\CmdiMetadataProvider;
+use Drupal\file\FileInterface;
 use Drupal\media\MediaInterface;
 use Drupal\node\NodeInterface;
 use Psr\Log\LoggerInterface;
 
 /**
  * Builds normalized gallery items from Islandora nodes and media entities.
+ *
+ * @phpstan-type GalleryItem array{
+ *   node_id: int,
+ *   media_id: int,
+ *   label: string|\Drupal\Core\StringTranslation\TranslatableMarkup,
+ *   reference: string,
+ *   identifier_raw: string,
+ *   file_uri: string,
+ *   mime_type: string,
+ *   info_url: string,
+ *   thumbnail_url: string,
+ *   image_url: string,
+ *   width: int,
+ *   height: int,
+ *   descriptions: list<string>
+ * }
  */
 final class GalleryManager {
 
@@ -25,6 +43,9 @@ final class GalleryManager {
 
   /**
    * Returns the accessible image items belonging to a compound node.
+   *
+   * @return list<GalleryItem>
+   *   Gallery items.
    */
   public function getItems(NodeInterface $parent): array {
     $items = $this->collectItems($parent);
@@ -67,6 +88,9 @@ final class GalleryManager {
    *   The compound (or single-image) node to collect images for.
    * @param bool $stop_at_first
    *   Stop after the first accessible item, for cheap existence checks.
+   *
+   * @return list<GalleryItem>
+   *   Gallery items.
    */
   private function collectItems(NodeInterface $parent, bool $stop_at_first = FALSE): array {
     $config = $this->configFactory->get('flat_gallery.settings');
@@ -130,6 +154,12 @@ final class GalleryManager {
 
   /**
    * Groups media entities by their owning Islandora node.
+   *
+   * @param int[] $node_ids
+   *   Node IDs to load media for.
+   *
+   * @return array<int|string, list<\Drupal\media\MediaInterface>>
+   *   Media grouped by owner node ID.
    */
   private function loadMedia(array $node_ids): array {
     $field = (string) $this->configFactory->get('flat_gallery.settings')->get('media_of_field');
@@ -186,6 +216,9 @@ final class GalleryManager {
 
   /**
    * Converts an image media entity to the viewer-neutral item structure.
+   *
+   * @return GalleryItem|null
+   *   The gallery item, or NULL when no image source is available.
    */
   private function buildItem(NodeInterface $node, MediaInterface $media): ?array {
     $source_item = $this->getImageSourceItem($media);
@@ -193,6 +226,9 @@ final class GalleryManager {
       return NULL;
     }
     $file = $source_item->entity;
+    if (!($file instanceof FileInterface)) {
+      return NULL;
+    }
 
     $file_uri = (string) $file->getFileUri();
     $file_url = method_exists($file, 'createFileUrl')
@@ -264,6 +300,9 @@ final class GalleryManager {
    * term matches the configured thumbnail label, or an empty string. The URL is
    * served by Drupal's access-controlled file path, so the browser only loads
    * it when the viewer is allowed to.
+   *
+   * @param list<\Drupal\media\MediaInterface> $node_media
+   *   Media entities belonging to one node.
    */
   private function findThumbnailUrl(array $node_media): string {
     $config = $this->configFactory->get('flat_gallery.settings');
@@ -281,7 +320,7 @@ final class GalleryManager {
           continue;
         }
         $file = $this->getImageSourceItem($media)?->entity;
-        if ($file) {
+        if ($file instanceof FileInterface) {
           return method_exists($file, 'createFileUrl')
             ? $file->createFileUrl(FALSE)
             : $this->fileUrlGenerator->generateAbsoluteString((string) $file->getFileUri());
@@ -310,8 +349,8 @@ final class GalleryManager {
   /**
    * Reads the first scalar value from a configurable entity field.
    */
-  private function getFieldValue(object $entity, string $field): string {
-    if ($field === '' || !method_exists($entity, 'hasField') || !$entity->hasField($field) || $entity->get($field)->isEmpty()) {
+  private function getFieldValue(ContentEntityInterface $entity, string $field): string {
+    if ($field === '' || !$entity->hasField($field) || $entity->get($field)->isEmpty()) {
       return '';
     }
     $item = $entity->get($field)->first();

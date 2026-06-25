@@ -7,3 +7,4 @@ configure: flat_gallery.settings
 dependencies:
   - drupal:media
   - drupal:node
+  - search_api:search_api

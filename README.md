@@ -104,11 +104,6 @@ URL (`file_url`) so identifiers match the delegate's configured source prefix,
 and point the IIIF URL templates at the public Cantaloupe endpoint the browser
 can reach.
 
-## Legacy source
-
-The `includes/` and `theme/` directories contain the retired Drupal 7 PHP
-implementation for migration reference. Drupal 11 does not load them.
-
 ## Frontend development
 
 The gallery frontend is plain JavaScript loaded directly by Drupal through

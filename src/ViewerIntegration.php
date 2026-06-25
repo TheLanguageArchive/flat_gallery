@@ -21,6 +21,9 @@ final class ViewerIntegration {
 
   /**
    * Returns libraries and browser settings for the selected viewer.
+   *
+   * @return array{libraries: list<string>, settings: array<string, mixed>}
+   *   Viewer libraries and browser settings.
    */
   public function get(string $viewer): array {
     $fallback = $this->configFactory->get('flat_gallery.settings');
@@ -74,6 +77,12 @@ final class ViewerIntegration {
    * regardless of the configured value. Convert those strings back to real
    * booleans; everything else is left untouched so enum and numeric options are
    * preserved.
+   *
+   * @param array<string, mixed> $options
+   *   Raw OpenSeadragon options.
+   *
+   * @return array<string, mixed>
+   *   Normalized OpenSeadragon options.
    */
   private function normalizeOptions(array $options): array {
     foreach ($options as $key => $value) {
@@ -97,6 +106,9 @@ final class ViewerIntegration {
 
   /**
    * Maps Islandora Mirador's shared configuration to Mirador options.
+   *
+   * @return array<string, mixed>
+   *   Mirador options.
    */
   private function getMiradorOptions(): array {
     $config = $this->configFactory->get('islandora_mirador.settings');

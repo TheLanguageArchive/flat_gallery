@@ -6,16 +6,22 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\jwt\Authentication\Provider\JwtAuth;
 use Drupal\node\NodeInterface;
+use Drupal\search_api\IndexInterface;
 use GuzzleHttp\ClientInterface;
 use Psr\Log\LoggerInterface;
 
 /**
  * Loads image captions from Fedora CMDI or indexed Search API fields.
+ *
+ * @phpstan-type GalleryItem array{node_id: int|string, reference?: string, identifier_raw?: string}
+ * @phpstan-type DescriptionMap array<string, list<string>>
  */
 final class CmdiMetadataProvider {
 
   /**
    * Parsed CMDI description maps for this request, keyed by Fedora URL.
+   *
+   * @var array<string, DescriptionMap>
    */
   private array $fedoraCache = [];
 
@@ -29,6 +35,12 @@ final class CmdiMetadataProvider {
 
   /**
    * Returns descriptions keyed by PID/reference.
+   *
+   * @param list<GalleryItem> $items
+   *   Gallery items to match against indexed captions.
+   *
+   * @return DescriptionMap
+   *   Descriptions keyed by PID/reference.
    */
   public function getDescriptions(NodeInterface $parent, array $items): array {
     $config = $this->configFactory->get('flat_gallery.settings');
@@ -41,6 +53,9 @@ final class CmdiMetadataProvider {
 
   /**
    * Loads and parses the parent object's CMDI datastream from Fedora.
+   *
+   * @return DescriptionMap
+   *   Descriptions keyed by PID/reference.
    */
   private function fromFedora(NodeInterface $parent): array {
     $config = $this->configFactory->get('flat_gallery.settings');
@@ -61,7 +76,7 @@ final class CmdiMetadataProvider {
     }
 
     try {
-      $response = $this->httpClient->get($url, [
+      $response = $this->httpClient->request('GET', $url, [
         // A Fedora binary (the CMD datastream) is returned with its own stored
         // MIME type; a narrow Accept header makes fcrepo answer 406, so accept
         // anything and let parse() validate the XML.
@@ -85,6 +100,9 @@ final class CmdiMetadataProvider {
    * FLAT's Fedora is fronted by Syn, which rejects unauthenticated reads with a
    * 401. The Islandora "jwt" module mints a token for the current user; without
    * it, the request is left unauthenticated and Syn must allow anonymous reads.
+   *
+   * @return array<string, string>
+   *   HTTP headers to add to the Fedora request.
    */
   private function authHeaders(): array {
     if ($this->jwtAuth === NULL) {
@@ -106,6 +124,12 @@ final class CmdiMetadataProvider {
 
   /**
    * Reads configured caption and reference fields from a Search API index.
+   *
+   * @param list<GalleryItem> $items
+   *   Gallery items whose node IDs should be queried.
+   *
+   * @return DescriptionMap
+   *   Descriptions keyed by PID/reference.
    */
   private function fromSearchApi(array $items): array {
     $config = $this->configFactory->get('flat_gallery.settings');
@@ -115,15 +139,22 @@ final class CmdiMetadataProvider {
     }
 
     $index = $this->entityTypeManager->getStorage('search_api_index')->load($index_id);
-    if (!$index || !$items) {
+    if (!$index instanceof IndexInterface || !$items) {
       return [];
     }
 
     try {
-      $node_ids = array_values(array_unique(array_column($items, 'node_id')));
+      $node_ids = [];
+      foreach ($items as $item) {
+        $node_ids[] = (int) $item['node_id'];
+      }
+      $node_ids = array_values(array_unique($node_ids));
       $id_field = (string) $config->get('search_api_node_id_field');
       $reference_field = (string) $config->get('search_api_reference_field');
       $caption_field = (string) $config->get('search_api_caption_field');
+      if ($id_field === '' || $reference_field === '' || $caption_field === '') {
+        return [];
+      }
       $query = $index->query()->addCondition($id_field, $node_ids, 'IN');
       $query->range(0, count($node_ids));
       $descriptions = [];
@@ -146,6 +177,9 @@ final class CmdiMetadataProvider {
 
   /**
    * Parses the ResourceProxy-to-Description mapping used by FLAT CMDI.
+   *
+   * @return DescriptionMap
+   *   Descriptions keyed by PID/reference.
    */
   public function parse(string $xml): array {
     if (trim($xml) === '') {
@@ -165,22 +199,38 @@ final class CmdiMetadataProvider {
     $xpath->registerNamespace('cmd', 'http://www.clarin.eu/cmd/');
     $proxy_map = [];
     foreach ($xpath->query('//cmd:ResourceProxy[cmd:ResourceType[starts-with(@mimetype, "image/")]]') ?: [] as $proxy) {
-      $id = $proxy->attributes?->getNamedItem('id')?->nodeValue;
-      $reference = $xpath->query('./cmd:ResourceRef', $proxy)?->item(0);
-      $flat_uri = $reference?->attributes?->getNamedItem('flatURI')?->nodeValue;
-      $value = $flat_uri ?: trim((string) $reference?->textContent);
-      if ($id && $value !== '') {
+      if (!$proxy instanceof \DOMElement) {
+        continue;
+      }
+      $id = $proxy->getAttribute('id');
+      $references = $xpath->query('./cmd:ResourceRef', $proxy);
+      if (!$references) {
+        continue;
+      }
+      $reference = $references->item(0);
+      if (!$reference instanceof \DOMElement) {
+        continue;
+      }
+      $flat_uri = $reference->getAttribute('flatURI');
+      $value = $flat_uri !== '' ? $flat_uri : trim($reference->textContent);
+      if ($id !== '' && $value !== '') {
         $proxy_map[$id] = $value;
       }
     }
 
     $descriptions = [];
     foreach ($xpath->query('//*[@ref]') ?: [] as $referencing_node) {
-      $ref = $referencing_node->attributes?->getNamedItem('ref')?->nodeValue;
+      if (!$referencing_node instanceof \DOMElement) {
+        continue;
+      }
+      $ref = $referencing_node->getAttribute('ref');
       if (!$ref || !isset($proxy_map[$ref])) {
         continue;
       }
       foreach ($xpath->query('.//*[local-name()="Description"]', $referencing_node) ?: [] as $description) {
+        if (!$description instanceof \DOMElement) {
+          continue;
+        }
         $value = trim($description->textContent);
         if ($value !== '') {
           $descriptions[$proxy_map[$ref]][] = $value;

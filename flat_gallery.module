@@ -13,6 +13,9 @@
  * dependency of the openseadragon library. Declaring it as a dependency (rather
  * than injecting the CSS directly) keeps the asset path resolved against this
  * module instead of the OpenSeadragon module.
+ *
+ * @param array<string, mixed> $libraries
+ *   Discovered library definitions.
  */
 function flat_gallery_library_info_alter(array &$libraries, string $extension): void {
   if ($extension === 'openseadragon' && isset($libraries['openseadragon'])) {
@@ -28,6 +31,9 @@ function flat_gallery_library_info_alter(array &$libraries, string $extension): 
  * Keep the historical behaviour of the local task itself, though: only show the
  * "Gallery" tab when the current user actually has accessible images. Without
  * this the tab would appear on every viewable node.
+ *
+ * @param array<string, mixed> $data
+ *   Local task render data.
  */
 function flat_gallery_menu_local_tasks_alter(array &$data, string $route_name, \Drupal\Core\Cache\RefinableCacheableDependencyInterface &$cacheability): void {
   if (empty($data['tabs'])) {
@@ -56,8 +62,14 @@ function flat_gallery_menu_local_tasks_alter(array &$data, string $route_name, \
 
 /**
  * Implements hook_theme().
+ *
+ * @param array<string, mixed> $existing
+ *   Existing theme hooks.
+ *
+ * @return array<string, mixed>
+ *   Theme hook definitions.
  */
-function flat_gallery_theme($existing, $type, $theme, $path): array {
+function flat_gallery_theme(array $existing, string $type, string $theme, string $path): array {
   return [
     'flat_gallery' => [
       'variables' => [

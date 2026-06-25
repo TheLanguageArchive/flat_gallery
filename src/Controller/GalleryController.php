@@ -54,6 +54,10 @@ final class GalleryController extends ControllerBase {
    *   accessible images, instead of a hard 403).
    * - A full-page visit without the FLAT Browser — render the standalone viewer.
    */
+  /**
+   * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
+   *   A render array or response.
+   */
   public function view(NodeInterface $node): array|Response {
     $is_dialog = in_array(
       \Drupal::request()->query->get('_wrapper_format'),
@@ -75,6 +79,9 @@ final class GalleryController extends ControllerBase {
 
   /**
    * Renders the IIIF viewer for a node (the standalone page / modal content).
+   *
+   * @return array<string, mixed>
+   *   A render array.
    */
   private function buildGalleryRender(NodeInterface $node): array {
     $config = $this->flatGalleryConfigFactory->get('flat_gallery.settings');
@@ -118,6 +125,9 @@ final class GalleryController extends ControllerBase {
    * Proxies to the browser controller (mirroring FlatBrowserBlock::build()) and
    * either flags the gallery to auto-open or swaps the results panel for a
    * friendly notice when the user has no accessible images.
+   *
+   * @return array<string, mixed>|\Symfony\Component\HttpFoundation\Response
+   *   A render array or response.
    */
   private function buildBrowserPage(NodeInterface $node, bool $has_items): array|Response {
     /** @var \Drupal\flat_browser\Controller\BrowserController $controller */
@@ -158,6 +168,9 @@ final class GalleryController extends ControllerBase {
 
   /**
    * A small "no accessible images" notice for the standalone / modal contexts.
+   *
+   * @return array<string, mixed>
+   *   A render array.
    */
   private function buildNoItemsMessage(NodeInterface $node): array {
     $html = '<div class="flat-gallery-empty" role="alert" style="padding:24px;">'
