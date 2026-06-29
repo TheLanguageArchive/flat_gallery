@@ -9,7 +9,7 @@ services:
 
   flat_gallery.gallery_manager:
     class: Drupal\flat_gallery\GalleryManager
-    arguments: ['@entity_type.manager', '@config.factory', '@file_url_generator', '@flat_gallery.cmdi_metadata', '@logger.channel.flat_gallery']
+    arguments: ['@entity_type.manager', '@config.factory', '@file_url_generator', '@flat_gallery.cmdi_metadata', '@logger.channel.flat_gallery', '@?islandora_iiif']
 
   flat_gallery.viewer_integration:
     class: Drupal\flat_gallery\ViewerIntegration

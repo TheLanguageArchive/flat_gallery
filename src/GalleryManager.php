@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\flat_gallery\Metadata\CmdiMetadataProvider;
 use Drupal\file\FileInterface;
+use Drupal\islandora_iiif\IiifInfo;
 use Drupal\media\MediaInterface;
 use Drupal\node\NodeInterface;
 use Psr\Log\LoggerInterface;
@@ -39,6 +40,10 @@ final class GalleryManager {
     private readonly FileUrlGeneratorInterface $fileUrlGenerator,
     private readonly CmdiMetadataProvider $metadataProvider,
     private readonly LoggerInterface $logger,
+    // Decorated by flat_iiif_auth to mint the per-user "<token>~<resource>"
+    // identifier the Cantaloupe delegate requires. Optional so the gallery still
+    // builds (falling back to the URL templates) when islandora_iiif is absent.
+    private readonly ?IiifInfo $iiifInfo = NULL,
   ) {}
 
   /**
@@ -252,9 +257,23 @@ final class GalleryManager {
       '{file_url}' => $file_url,
       '{file_url_encoded}' => urlencode($file_url),
     ];
-    $info_url = strtr((string) $config->get('iiif_info_url_template'), $tokens);
-    $thumbnail_url = strtr((string) $config->get('iiif_image_url_template'), $tokens);
-    $image_url = strtr((string) $config->get('iiif_full_url_template'), $tokens);
+    // Prefer the authorized Cantaloupe base ("<token>~<resource>") so the
+    // delegate's pre_authorize accepts the request — exactly as the standalone
+    // OpenSeadragon viewer does. Fall back to the static URL templates only when
+    // no Cantaloupe-backed identifier can be minted (e.g. non-Fedora files, or
+    // islandora_iiif not installed).
+    $iiif_base = $this->buildCantaloupeBaseUrl($file);
+    if ($iiif_base !== NULL) {
+      $full_size = (string) $config->get('iiif_api_version') === '3' ? 'max' : 'full';
+      $info_url = $iiif_base . '/info.json';
+      $thumbnail_url = $iiif_base . '/full/!400,400/0/default.jpg';
+      $image_url = $iiif_base . '/full/' . $full_size . '/0/default.jpg';
+    }
+    else {
+      $info_url = strtr((string) $config->get('iiif_info_url_template'), $tokens);
+      $thumbnail_url = strtr((string) $config->get('iiif_image_url_template'), $tokens);
+      $image_url = strtr((string) $config->get('iiif_full_url_template'), $tokens);
+    }
     $reference = $this->getFieldValue($node, (string) $config->get('node_pid_field')) ?: $identifier;
 
     return [
@@ -328,6 +347,29 @@ final class GalleryManager {
       }
     }
     return '';
+  }
+
+  /**
+   * Builds the authorized Cantaloupe IIIF base URL for a file.
+   *
+   * Mirrors the standalone viewer: flat_iiif_auth's decorated IiifInfo mints a
+   * short-lived, per-user "<token>~<resource>" identifier that the Cantaloupe
+   * delegate verifies. Returns NULL when no such identifier applies, so callers
+   * can fall back to the configured URL templates.
+   */
+  private function buildCantaloupeBaseUrl(FileInterface $file): ?string {
+    if (!$this->iiifInfo || !method_exists($this->iiifInfo, 'buildCantaloupeIdentifier')) {
+      return NULL;
+    }
+    $identifier = $this->iiifInfo->buildCantaloupeIdentifier($file);
+    if (!$identifier) {
+      return NULL;
+    }
+    $iiif_server = (string) $this->configFactory->get('islandora_iiif.settings')->get('iiif_server');
+    if ($iiif_server === '') {
+      return NULL;
+    }
+    return rtrim($iiif_server, '/') . '/' . urlencode($identifier);
   }
 
   /**
