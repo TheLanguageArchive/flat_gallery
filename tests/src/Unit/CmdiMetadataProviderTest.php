@@ -5,13 +5,13 @@ namespace Drupal\Tests\flat_gallery\Unit;
 use Drupal\flat_gallery\Metadata\CmdiMetadataProvider;
 use Drupal\Tests\UnitTestCase;
 use GuzzleHttp\ClientInterface;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
 
 /**
  * Tests FLAT CMDI image-description mapping.
- *
- * @group flat_gallery
  */
+#[Group('flat_gallery')]
 final class CmdiMetadataProviderTest extends UnitTestCase {
 
   public function testParseMapsDescriptionsByFlatUri(): void {

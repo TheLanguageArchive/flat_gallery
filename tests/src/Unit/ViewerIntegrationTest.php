@@ -10,12 +10,12 @@ use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\flat_gallery\ViewerIntegration;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests viewer module integration discovery.
- *
- * @group flat_gallery
  */
+#[Group('flat_gallery')]
 final class ViewerIntegrationTest extends UnitTestCase {
 
   public function testOpenSeadragonModuleSettingsOverrideFallbackUrl(): void {
