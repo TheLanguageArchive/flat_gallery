@@ -89,7 +89,7 @@ final class GalleryController extends ControllerBase {
     $viewer = $config->get('viewer') ?: 'openseadragon';
     $integration = $this->viewerIntegration->get($viewer);
     $libraries = array_merge($integration['libraries'], ['flat_gallery/gallery']);
-    $manifest_url = Url::fromRoute('flat_gallery.manifest', ['node' => $node->id()], ['absolute' => TRUE])->toString();
+    $manifest_url = Url::fromRoute('flat_gallery.manifest', ['node' => $this->nodeFid($node)], ['absolute' => TRUE])->toString();
     $viewer_settings = $integration['settings'] + [
       'items' => array_map(static fn(array $item, int $delta): array => [
         'label' => $item['label'],
@@ -188,7 +188,7 @@ final class GalleryController extends ControllerBase {
   }
 
   public function manifest(NodeInterface $node): JsonResponse {
-    $manifest_url = Url::fromRoute('flat_gallery.manifest', ['node' => $node->id()], ['absolute' => TRUE])->toString();
+    $manifest_url = Url::fromRoute('flat_gallery.manifest', ['node' => $this->nodeFid($node)], ['absolute' => TRUE])->toString();
     $items = [];
     foreach ($this->galleryManager->getItems($node) as $delta => $item) {
       $canvas_id = $manifest_url . '/canvas/' . ($delta + 1);
@@ -239,6 +239,17 @@ final class GalleryController extends ControllerBase {
     $response->headers->set('Content-Type', 'application/ld+json');
     $response->headers->set('Cache-Control', 'private, no-store');
     return $response;
+  }
+
+  /**
+   * Returns the Fedora identifier used by public gallery routes.
+   */
+  private function nodeFid(NodeInterface $node): string {
+    $fid = $node->hasField('field_fid') ? (string) $node->get('field_fid')->value : '';
+    if ($fid === '') {
+      throw new \UnexpectedValueException(sprintf('Node %s has no field_fid value.', $node->id()));
+    }
+    return (string) preg_replace('/#.*$/', '', $fid);
   }
 
 }

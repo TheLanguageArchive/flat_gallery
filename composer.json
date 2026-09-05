@@ -1,0 +1,9 @@
+{
+  "name": "thelanguagearchive/flat_gallery",
+  "description": "IIIF gallery support for FLAT Drupal sites.",
+  "type": "drupal-custom-module",
+  "license": "GPL-3.0-or-later",
+  "require": {
+    "drupal/core": "^10 || ^11"
+  }
+}

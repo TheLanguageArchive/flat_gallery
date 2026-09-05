@@ -5,6 +5,7 @@ core_version_requirement: ^10 || ^11
 package: FLAT
 configure: flat_gallery.settings
 dependencies:
+  - flat_browser:flat_browser
   - drupal:media
   - drupal:node
   - search_api:search_api

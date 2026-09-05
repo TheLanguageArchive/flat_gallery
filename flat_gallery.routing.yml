@@ -1,5 +1,5 @@
 flat_gallery.view:
-  path: '/node/{node}/gallery'
+  path: '/repository/{node}/gallery'
   defaults:
     _controller: '\Drupal\flat_gallery\Controller\GalleryController::view'
     _title_callback: '\Drupal\flat_gallery\Controller\GalleryController::title'
@@ -13,10 +13,10 @@ flat_gallery.view:
   options:
     parameters:
       node:
-        type: entity:node
+        type: flat_browser:fedora_object
 
 flat_gallery.manifest:
-  path: '/node/{node}/gallery/manifest'
+  path: '/repository/{node}/gallery/manifest'
   defaults:
     _controller: '\Drupal\flat_gallery\Controller\GalleryController::manifest'
   requirements:
@@ -24,7 +24,7 @@ flat_gallery.manifest:
   options:
     parameters:
       node:
-        type: entity:node
+        type: flat_browser:fedora_object
 
 flat_gallery.settings:
   path: '/admin/config/flat/gallery'

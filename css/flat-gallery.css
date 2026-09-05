@@ -13,7 +13,7 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 .ui-dialog.flat-gallery-dialog {
   background: #25282c !important;
   border-color: #3d4248 !important;
-  border-radius: 0.75rem !important;
+  border-radius: var(--flat-radius-card) !important;
   height: calc(100dvh - 2rem) !important;
   left: 1rem !important;
   max-height: calc(100dvh - 2rem) !important;
@@ -33,7 +33,7 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 
 .ui-dialog.flat-gallery-dialog .ui-dialog-titlebar {
   border-color: #3d4248 !important;
-  border-radius: 0.75rem 0.75rem 0 0;
+  border-radius: var(--flat-radius-card) var(--flat-radius-card) 0 0;
   padding: 0.45rem 1rem 0.25rem !important;
 }
 
@@ -161,7 +161,7 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 .flat-gallery__item {
   background: #33373c;
   border: 2px solid #555b62;
-  border-radius: 0.5rem;
+  border-radius: var(--flat-radius-control);
   color: #f2f4f5;
   cursor: pointer;
   display: grid;
