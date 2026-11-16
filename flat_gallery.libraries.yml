@@ -1,4 +1,5 @@
 gallery:
+  version: 1.0.1
   css:
     theme:
       css/flat-gallery.css: {}

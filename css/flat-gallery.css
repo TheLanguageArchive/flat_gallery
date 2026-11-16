@@ -11,13 +11,13 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 }
 
 .ui-dialog.flat-gallery-dialog {
-  background: #25282c !important;
-  border-color: #3d4248 !important;
+  background: #303a45 !important;
+  border-color: #405164 !important;
   border-radius: var(--flat-radius-card) !important;
   height: calc(100dvh - 2rem) !important;
   left: 1rem !important;
   max-height: calc(100dvh - 2rem) !important;
-  color: #f2f4f5 !important;
+  color: #e7ecf2 !important;
   overflow: hidden;
   right: 1rem !important;
   top: 1rem !important;
@@ -27,12 +27,12 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 
 .ui-dialog.flat-gallery-dialog .ui-dialog-titlebar,
 .ui-dialog.flat-gallery-dialog .ui-dialog-content {
-  background: #25282c !important;
-  color: #f2f4f5 !important;
+  background: #303a45 !important;
+  color: #e7ecf2 !important;
 }
 
 .ui-dialog.flat-gallery-dialog .ui-dialog-titlebar {
-  border-color: #3d4248 !important;
+  border-color: #405164 !important;
   border-radius: var(--flat-radius-card) var(--flat-radius-card) 0 0;
   padding: 0.45rem 1rem 0.25rem !important;
 }
@@ -43,7 +43,7 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 }
 
 .ui-dialog.flat-gallery-dialog .ui-dialog-titlebar-close {
-  color: #f2f4f5 !important;
+  color: #e7ecf2 !important;
 }
 
 .ui-dialog.flat-gallery-dialog .ui-dialog-content {
@@ -54,17 +54,17 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 }
 
 .flat-gallery-dialog .flat-gallery {
-  background: #25282c;
-  color: #f2f4f5;
+  background: #303a45;
+  color: #e7ecf2;
   grid-template-rows: minmax(40vh, 1fr) minmax(0, auto) auto minmax(0, var(--flat-gallery-thumbnail-height));
   height: 100%;
   overflow: hidden;
 }
 
 .flat-gallery:fullscreen {
-  background: #25282c;
+  background: #303a45;
   box-sizing: border-box;
-  color: #f2f4f5;
+  color: #e7ecf2;
   grid-template-rows: minmax(40vh, 1fr) minmax(0, auto) auto minmax(0, var(--flat-gallery-thumbnail-height));
   height: 100dvh;
   overflow: hidden;
@@ -144,7 +144,7 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 }
 
 .flat-gallery__divider::before {
-  background: #737980;
+  background: #8294a7;
   border-radius: 999px;
   content: "";
   height: 0.25rem;
@@ -154,15 +154,15 @@ body:has(.flat-gallery-dialog) > .ui-widget-overlay {
 
 .flat-gallery__divider:hover::before,
 .flat-gallery__divider.is-dragging::before {
-  background: #9a9fa5;
+  background: #adb9c4;
   width: 6rem;
 }
 
 .flat-gallery__item {
-  background: #33373c;
-  border: 2px solid #555b62;
+  background: #344657;
+  border: 2px solid #71808e;
   border-radius: var(--flat-radius-control);
-  color: #f2f4f5;
+  color: #e7ecf2;
   cursor: pointer;
   display: grid;
   gap: 0.4rem;

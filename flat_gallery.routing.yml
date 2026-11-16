@@ -1,5 +1,5 @@
 flat_gallery.view:
-  path: '/repository/{node}/gallery'
+  path: '/islandora/object/{node}/gallery'
   defaults:
     _controller: '\Drupal\flat_gallery\Controller\GalleryController::view'
     _title_callback: '\Drupal\flat_gallery\Controller\GalleryController::title'
@@ -16,7 +16,7 @@ flat_gallery.view:
         type: flat_browser:fedora_object
 
 flat_gallery.manifest:
-  path: '/repository/{node}/gallery/manifest'
+  path: '/islandora/object/{node}/gallery/manifest'
   defaults:
     _controller: '\Drupal\flat_gallery\Controller\GalleryController::manifest'
   requirements:

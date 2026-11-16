@@ -40,16 +40,21 @@ function flat_gallery_menu_local_tasks_alter(array &$data, string $route_name, \
     return;
   }
 
+  $has_gallery_tab = FALSE;
+  foreach ($data['tabs'] as $tabs) if (isset($tabs['flat_gallery.view'])) { $has_gallery_tab = TRUE; break; }
+  if (!$has_gallery_tab) return;
+
   $node = \Drupal::routeMatch()->getParameter('node');
   if (!$node instanceof \Drupal\node\NodeInterface) {
     return;
   }
 
   // Per-user, per-node decision — make sure it isn't cached across users.
-  $cacheability->addCacheContexts(['user.permissions']);
+  $cacheability->addCacheContexts(['user', 'user.permissions']);
   $cacheability->addCacheableDependency($node);
 
-  if (\Drupal::service('flat_gallery.gallery_manager')->hasAccessibleItems($node)) {
+  // Also depends on the children's and their media's access decisions.
+  if (\Drupal::service('flat_gallery.gallery_manager')->hasAccessibleItems($node, $cacheability)) {
     return;
   }
 

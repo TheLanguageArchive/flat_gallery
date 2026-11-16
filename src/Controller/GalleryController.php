@@ -2,6 +2,7 @@
 
 namespace Drupal\flat_gallery\Controller;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Render\Markup;
@@ -64,17 +65,25 @@ final class GalleryController extends ControllerBase {
       ['drupal_modal', 'drupal_dialog', 'drupal_dialog.off_canvas'],
       TRUE
     );
-    $has_items = $this->galleryManager->hasAccessibleItems($node);
+    // The children's access decisions: the Internal Page Cache ignores
+    // max-age 0 but honours tags, e.g. when a child is made visible later.
+    $cacheability = new CacheableMetadata();
+    $has_items = $this->galleryManager->hasAccessibleItems($node, $cacheability);
 
     if ($is_dialog) {
-      return $has_items ? $this->buildGalleryRender($node) : $this->buildNoItemsMessage($node);
+      $build = $has_items ? $this->buildGalleryRender($node, $cacheability) : $this->buildNoItemsMessage($node);
+    }
+    elseif (\Drupal::moduleHandler()->moduleExists('flat_browser')) {
+      $build = $this->buildBrowserPage($node, $has_items);
+    }
+    else {
+      $build = $has_items ? $this->buildGalleryRender($node, $cacheability) : $this->buildNoItemsMessage($node);
     }
 
-    if (\Drupal::moduleHandler()->moduleExists('flat_browser')) {
-      return $this->buildBrowserPage($node, $has_items);
+    if (is_array($build)) {
+      CacheableMetadata::createFromRenderArray($build)->merge($cacheability)->applyTo($build);
     }
-
-    return $has_items ? $this->buildGalleryRender($node) : $this->buildNoItemsMessage($node);
+    return $build;
   }
 
   /**
@@ -83,9 +92,9 @@ final class GalleryController extends ControllerBase {
    * @return array<string, mixed>
    *   A render array.
    */
-  private function buildGalleryRender(NodeInterface $node): array {
+  private function buildGalleryRender(NodeInterface $node, CacheableMetadata $cacheability): array {
     $config = $this->flatGalleryConfigFactory->get('flat_gallery.settings');
-    $items = $this->galleryManager->getItems($node);
+    $items = $this->galleryManager->getItems($node, $cacheability);
     $viewer = $config->get('viewer') ?: 'openseadragon';
     $integration = $this->viewerIntegration->get($viewer);
     $libraries = array_merge($integration['libraries'], ['flat_gallery/gallery']);

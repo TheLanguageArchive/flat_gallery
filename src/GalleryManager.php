@@ -2,8 +2,11 @@
 
 namespace Drupal\flat_gallery;
 
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\flat_gallery\Metadata\CmdiMetadataProvider;
@@ -49,11 +52,20 @@ final class GalleryManager {
   /**
    * Returns the accessible image items belonging to a compound node.
    *
+   * Only children the user may view contribute items: media and file access
+   * apply the read policy to the files, but not the child item's own
+   * visibility rules or publication status.
+   *
+   * @param \Drupal\node\NodeInterface $parent
+   *   The compound (or single-image) node.
+   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cacheability
+   *   Receives the cacheability of the access checks and queries involved.
+   *
    * @return list<GalleryItem>
    *   Gallery items.
    */
-  public function getItems(NodeInterface $parent): array {
-    $items = $this->collectItems($parent);
+  public function getItems(NodeInterface $parent, ?RefinableCacheableDependencyInterface $cacheability = NULL): array {
+    $items = $this->collectItems($parent, $cacheability);
     if (!$items) {
       return [];
     }
@@ -81,9 +93,95 @@ final class GalleryManager {
    *
    * This skips the metadata lookup performed by getItems() so it stays cheap
    * enough to drive the visibility of the gallery tab on every node page.
+   * A child node is loaded only once one of its images passed media and file
+   * access, to check that the child itself may be viewed.
+   *
+   * @param \Drupal\node\NodeInterface $parent
+   *   The compound (or single-image) node.
+   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cacheability
+   *   Receives the cacheability of the access checks and queries involved.
    */
-  public function hasAccessibleItems(NodeInterface $parent): bool {
-    return $this->collectItems($parent, TRUE) !== [];
+  public function hasAccessibleItems(NodeInterface $parent, ?RefinableCacheableDependencyInterface $cacheability = NULL): bool {
+    $node_storage = $this->entityTypeManager->getStorage('node');
+    $child_ids = $this->childIds($parent, $node_storage, $cacheability);
+    $source = (string) $this->configFactory->get('flat_gallery.settings')->get('iiif_identifier_source');
+    foreach (array_chunk($child_ids, 10) as $batch) {
+      $media = $this->loadMedia($batch);
+      foreach ($batch as $child_id) {
+        $node_media = $media[$child_id] ?? [];
+        usort($node_media, fn(MediaInterface $a, MediaInterface $b): int => $this->mediaUseRank($a) <=> $this->mediaUseRank($b));
+        $child = NULL;
+        foreach ($node_media as $media_entity) {
+          if (!$this->allowed($media_entity, $cacheability) || !$this->isAllowedMediaUse($media_entity)) continue;
+          $source_item = $this->getImageSourceItem($media_entity, $cacheability);
+          if (!$source_item || !($file = $source_item->entity) instanceof FileInterface) continue;
+          // A hidden or unpublished child must not reveal its images. The
+          // parent is already in memory.
+          $child ??= $this->viewableChild($child_id, $parent, $node_storage, $cacheability);
+          if ($child === FALSE) break;
+          $identifier = match ($source) {
+            'media_id' => (string) $media_entity->id(),
+            'media_uuid' => $media_entity->uuid(),
+            'file_uri' => (string) $file->getFileUri(),
+            'file_url' => method_exists($file, 'createFileUrl')
+              ? $file->createFileUrl(FALSE) : $this->fileUrlGenerator->generateAbsoluteString($file->getFileUri()),
+            'media_field' => $this->getFieldValue($media_entity, (string) $this->configFactory->get('flat_gallery.settings')->get('iiif_identifier_media_field')),
+            default => NULL,
+          };
+          if ($identifier !== NULL) {
+            if ($identifier !== '') return TRUE;
+            continue;
+          }
+          // Node UUID/PID identifiers are read from the child itself.
+          if ($this->buildItem($child, $media_entity, $cacheability)) return TRUE;
+        }
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Loads a gallery child, or FALSE when it is missing or the user may not view it.
+   */
+  private function viewableChild(int|string $child_id, NodeInterface $parent, $node_storage, ?RefinableCacheableDependencyInterface $cacheability): NodeInterface|false {
+    $child = (string) $child_id === (string) $parent->id() ? $parent : $node_storage->load($child_id);
+    return $child instanceof NodeInterface && $this->allowed($child, $cacheability) ? $child : FALSE;
+  }
+
+  /**
+   * Checks view access, collecting the decision's cacheability.
+   *
+   * For nodes this applies flat_permissions' read policy, visibility and
+   * published-status rules, which the entity query's accessCheck() does not
+   * (that only applies node grants).
+   */
+  private function allowed(EntityInterface $entity, ?RefinableCacheableDependencyInterface $cacheability): bool {
+    $result = $entity->access('view', NULL, TRUE);
+    if ($result instanceof AccessResultInterface) {
+      $cacheability?->addCacheableDependency($result);
+      return $result->isAllowed();
+    }
+    return (bool) $result;
+  }
+
+  /** @return int[] */
+  private function childIds(NodeInterface $parent, $node_storage, ?RefinableCacheableDependencyInterface $cacheability = NULL): array {
+    // The children and their media are found by entity queries: any new,
+    // moved or re-published child or media can change the gallery.
+    $cacheability?->addCacheTags(['node_list', 'media_list']);
+    $config = $this->configFactory->get('flat_gallery.settings');
+    $child_field = (string) $config->get('child_relation_field');
+    $limit = max(1, (int) $config->get('max_items'));
+    try {
+      $query = $node_storage->getQuery()->accessCheck(TRUE)->condition('status', 1)->sort('title')->range(0, $limit);
+      if ($child_field !== '') $query->condition($child_field, $parent->id());
+      $ids = array_values($query->execute());
+      return $ids ?: [(int) $parent->id()];
+    }
+    catch (\Throwable $e) {
+      $this->logger->error('Could not find gallery child nodes: @message', ['@message' => $e->getMessage()]);
+      return [];
+    }
   }
 
   /**
@@ -91,69 +189,49 @@ final class GalleryManager {
    *
    * @param \Drupal\node\NodeInterface $parent
    *   The compound (or single-image) node to collect images for.
-   * @param bool $stop_at_first
-   *   Stop after the first accessible item, for cheap existence checks.
+   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface|null $cacheability
+   *   Receives the cacheability of the access checks and queries involved.
    *
    * @return list<GalleryItem>
    *   Gallery items.
    */
-  private function collectItems(NodeInterface $parent, bool $stop_at_first = FALSE): array {
-    $config = $this->configFactory->get('flat_gallery.settings');
-    $child_field = (string) $config->get('child_relation_field');
-    $limit = max(1, (int) $config->get('max_items'));
+  private function collectItems(NodeInterface $parent, ?RefinableCacheableDependencyInterface $cacheability = NULL): array {
     $node_storage = $this->entityTypeManager->getStorage('node');
+    $child_ids = $this->childIds($parent, $node_storage, $cacheability);
 
-    try {
-      $query = $node_storage->getQuery()
-        ->accessCheck(TRUE)
-        ->condition('status', 1)
-        ->sort('title')
-        ->range(0, $limit);
-      if ($child_field !== '') {
-        $query->condition($child_field, $parent->id());
-      }
-      $child_ids = array_values($query->execute());
-    }
-    catch (\Throwable $e) {
-      $this->logger->error('Could not find gallery child nodes: @message', [
-        '@message' => $e->getMessage(),
-      ]);
-      return [];
-    }
-
-    // Also support a gallery directly on a single image node.
-    if (!$child_ids) {
-      $child_ids = [$parent->id()];
-    }
-
-    $children = $node_storage->loadMultiple($child_ids);
-    $media = $this->loadMedia($child_ids);
     $items = [];
-    foreach ($children as $child) {
-      $node_media = $media[$child->id()] ?? [];
-      usort($node_media, fn(MediaInterface $a, MediaInterface $b): int => $this->mediaUseRank($a) <=> $this->mediaUseRank($b));
-      foreach ($node_media as $media_entity) {
-        if (!$media_entity->access('view') || !$this->isAllowedMediaUse($media_entity)) {
+    foreach (array_chunk($child_ids, max(1, count($child_ids))) as $batch) {
+      $children = $node_storage->loadMultiple($batch);
+      $media = $this->loadMedia($batch);
+      foreach ($children as $child) {
+        $node_media = $media[$child->id()] ?? [];
+        // Skip children the user may not view (hidden by their policy, or
+        // unpublished) before any of their titles or images are used. Only
+        // children with media are checked.
+        if (!$node_media || !$child instanceof NodeInterface || !$this->allowed($child, $cacheability)) {
           continue;
         }
-        $item = $this->buildItem($child, $media_entity);
-        if ($item) {
-          // Prefer a dedicated Islandora thumbnail derivative; the browser
-          // fetches its access-controlled file URL directly, falling back to
-          // the Cantaloupe-generated thumbnail from buildItem() otherwise.
-          $thumbnail_url = $this->findThumbnailUrl($node_media);
-          if ($thumbnail_url !== '') {
-            $item['thumbnail_url'] = $thumbnail_url;
+        usort($node_media, fn(MediaInterface $a, MediaInterface $b): int => $this->mediaUseRank($a) <=> $this->mediaUseRank($b));
+        foreach ($node_media as $media_entity) {
+          if (!$this->allowed($media_entity, $cacheability) || !$this->isAllowedMediaUse($media_entity)) {
+            continue;
           }
-          $items[] = $item;
-          if ($stop_at_first) {
-            return $items;
+          $item = $this->buildItem($child, $media_entity, $cacheability);
+          if ($item) {
+            // Prefer a dedicated Islandora thumbnail derivative; the browser
+            // fetches its access-controlled file URL directly, falling back to
+            // the Cantaloupe-generated thumbnail from buildItem() otherwise.
+            $thumbnail_url = $this->findThumbnailUrl($node_media, $cacheability);
+            if ($thumbnail_url !== '') {
+              $item['thumbnail_url'] = $thumbnail_url;
+            }
+            $items[] = $item;
+            break;
           }
-          break;
         }
       }
-    }
 
+    }
     return $items;
   }
 
@@ -225,8 +303,8 @@ final class GalleryManager {
    * @return GalleryItem|null
    *   The gallery item, or NULL when no image source is available.
    */
-  private function buildItem(NodeInterface $node, MediaInterface $media): ?array {
-    $source_item = $this->getImageSourceItem($media);
+  private function buildItem(NodeInterface $node, MediaInterface $media, ?RefinableCacheableDependencyInterface $cacheability = NULL): ?array {
+    $source_item = $this->getImageSourceItem($media, $cacheability);
     if (!$source_item) {
       return NULL;
     }
@@ -299,14 +377,14 @@ final class GalleryManager {
    * Validates the configured source field, file-access, and that the file is
    * an image, returning the field item (which also carries width/height).
    */
-  private function getImageSourceItem(MediaInterface $media): ?object {
+  private function getImageSourceItem(MediaInterface $media, ?RefinableCacheableDependencyInterface $cacheability = NULL): ?object {
     $source_field = $media->getSource()->getConfiguration()['source_field'] ?? NULL;
     if (!$source_field || !$media->hasField($source_field) || $media->get($source_field)->isEmpty()) {
       return NULL;
     }
     $source_item = $media->get($source_field)->first();
     $file = $source_item?->entity;
-    if (!$file || !$file->access('view') || !str_starts_with((string) $file->getMimeType(), 'image/')) {
+    if (!$file instanceof EntityInterface || !$this->allowed($file, $cacheability) || !str_starts_with((string) $file->getMimeType(), 'image/')) {
       return NULL;
     }
     return $source_item;
@@ -323,7 +401,7 @@ final class GalleryManager {
    * @param list<\Drupal\media\MediaInterface> $node_media
    *   Media entities belonging to one node.
    */
-  private function findThumbnailUrl(array $node_media): string {
+  private function findThumbnailUrl(array $node_media, ?RefinableCacheableDependencyInterface $cacheability = NULL): string {
     $config = $this->configFactory->get('flat_gallery.settings');
     $label = strtolower(trim((string) $config->get('thumbnail_media_use')));
     $field = (string) $config->get('media_use_field');
@@ -331,14 +409,14 @@ final class GalleryManager {
       return '';
     }
     foreach ($node_media as $media) {
-      if (!$media->access('view') || !$media->hasField($field) || $media->get($field)->isEmpty()) {
+      if (!$media->hasField($field) || $media->get($field)->isEmpty() || !$this->allowed($media, $cacheability)) {
         continue;
       }
       foreach ($media->get($field)->referencedEntities() as $term) {
         if (strtolower(trim($term->label())) !== $label) {
           continue;
         }
-        $file = $this->getImageSourceItem($media)?->entity;
+        $file = $this->getImageSourceItem($media, $cacheability)?->entity;
         if ($file instanceof FileInterface) {
           return method_exists($file, 'createFileUrl')
             ? $file->createFileUrl(FALSE)
