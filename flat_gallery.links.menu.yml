@@ -3,4 +3,3 @@ flat_gallery.settings:
   description: 'Configure media, Cantaloupe, CMDI, and viewer integration.'
   route_name: flat_gallery.settings
   parent: system.admin_config_flat
-  weight: 20
