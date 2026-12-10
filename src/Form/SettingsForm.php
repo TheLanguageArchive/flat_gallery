@@ -75,15 +75,15 @@ final class SettingsForm extends ConfigFormBase {
       '#open' => TRUE,
     ];
     $entity_fields = [
-      'child_relation_field' => ['Child-to-parent relation field', 'field_member_of'],
-      'media_of_field' => ['Media-to-node relation field', 'field_media_of'],
-      'media_use_field' => ['Media use field', 'field_media_use'],
-      'node_pid_field' => ['Node PID field', 'field_pid'],
+      'child_relation_field' => [$this->t('Child-to-parent relation field'), 'field_member_of'],
+      'media_of_field' => [$this->t('Media-to-node relation field'), 'field_media_of'],
+      'media_use_field' => [$this->t('Media use field'), 'field_media_use'],
+      'node_pid_field' => [$this->t('Node PID field'), 'field_pid'],
     ];
     foreach ($entity_fields as $key => [$title, $default]) {
       $form['islandora'][$key] = [
         '#type' => 'textfield',
-        '#title' => $this->t($title),
+        '#title' => $title,
         '#default_value' => $config->get($key) ?: $default,
         '#required' => TRUE,
       ];
@@ -191,14 +191,14 @@ final class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('fedora_cmdi_suffix') ?: '/CMD',
     ];
     foreach ([
-      'search_api_index' => 'Search API index ID',
-      'search_api_node_id_field' => 'Search API node ID field',
-      'search_api_reference_field' => 'Search API image reference/PID field',
-      'search_api_caption_field' => 'Search API caption field',
+      'search_api_index' => $this->t('Search API index ID'),
+      'search_api_node_id_field' => $this->t('Search API node ID field'),
+      'search_api_reference_field' => $this->t('Search API image reference/PID field'),
+      'search_api_caption_field' => $this->t('Search API caption field'),
     ] as $key => $title) {
       $form['metadata'][$key] = [
         '#type' => 'textfield',
-        '#title' => $this->t($title),
+        '#title' => $title,
         '#default_value' => $config->get($key),
       ];
     }
