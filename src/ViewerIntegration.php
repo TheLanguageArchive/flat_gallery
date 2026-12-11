@@ -6,6 +6,7 @@ use Drupal\Core\Asset\LibraryDiscoveryInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Url;
 
 /**
  * Resolves viewer libraries and settings from contributed viewer modules.
@@ -101,7 +102,13 @@ final class ViewerIntegration {
    */
   private function getLibraryJsUrl(string $extension, string $library): string {
     $definition = $this->libraryDiscovery->getLibraryByName($extension, $library);
-    return (string) ($definition['js'][0]['data'] ?? '');
+    $address = (string) ($definition['js'][0]['data'] ?? '');
+    // A file of this site is listed relative to the web root; the browser needs
+    // the address from the root of the host, whatever page it is on.
+    if ($address !== '' && !preg_match('@^(https?:)?//@i', $address)) {
+      return Url::fromUri('base:' . ltrim($address, '/'))->toString();
+    }
+    return $address;
   }
 
   /**

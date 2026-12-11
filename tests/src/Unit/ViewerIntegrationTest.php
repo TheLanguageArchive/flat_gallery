@@ -5,9 +5,11 @@ namespace Drupal\Tests\flat_gallery\Unit;
 use Drupal\Core\Asset\LibraryDiscoveryInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Utility\UnroutedUrlAssemblerInterface;
 use Drupal\flat_gallery\ViewerIntegration;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\Group;
@@ -47,6 +49,32 @@ final class ViewerIntegrationTest extends UnitTestCase {
         ],
       ],
     ], $integration->get('openseadragon'));
+  }
+
+  public function testLibraryServedByThisSiteGetsAnAddressFromTheRootOfTheHost(): void {
+    // A library file of this site is listed relative to the web root. As the
+    // address in the page settings it has to work from any page, so it gets
+    // the base path in front, and the toolbar images are looked up next to it.
+    $assembler = $this->createMock(UnroutedUrlAssemblerInterface::class);
+    $assembler->method('assemble')->willReturnCallback(
+      static fn (string $uri): string => '/archive/' . substr($uri, strlen('base:')),
+    );
+    $container = new ContainerBuilder();
+    $container->set('unrouted_url_assembler', $assembler);
+    \Drupal::setContainer($container);
+
+    $integration = new ViewerIntegration(
+      $this->configFactory(['flat_gallery.settings' => [], 'openseadragon.settings' => []]),
+      $this->moduleHandler(['openseadragon']),
+      $this->createMock(LanguageManagerInterface::class),
+      $this->libraryDiscovery([
+        'openseadragon/openseadragon' => 'modules/custom/flat_local_assets/vendor/openseadragon/openseadragon.min.js',
+      ]),
+    );
+
+    $settings = $integration->get('openseadragon')['settings'];
+    self::assertSame('/archive/modules/custom/flat_local_assets/vendor/openseadragon/openseadragon.min.js', $settings['openseadragonJsUrl']);
+    self::assertSame('/archive/modules/custom/flat_local_assets/vendor/openseadragon/images/', $settings['openseadragonPrefixUrl']);
   }
 
   public function testMiradorModuleSuppliesSharedSettings(): void {
